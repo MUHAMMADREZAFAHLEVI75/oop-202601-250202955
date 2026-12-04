@@ -42,3 +42,10 @@ Tambahkan di sini keputusan lain yang Anda ambil: rumus denda progresif, perubah
 - Alasan: Tambahan per minggu mudah dijelaskan, tetap 0 pada hari ke-0, tidak pernah lebih murah dari denda flat, dan tidak pernah turun saat hari bertambah. Pada hari ke-30 (4 blok penuh) denda menjadi 2x denda flat sehingga keterlambatan panjang benar-benar lebih berat.
 - Dampak ke kode: `DendaProgresif.hitung` memakai `aset.hitungDenda(hariTerlambat)` sebagai denda flat.
 - Tes yang membuktikan: `DendaProgresifTest` di `core/src/test/java/id/ac/upb/asetpinjam/mahasiswa/`.
+
+## A-03: batas waktu bentrok
+- Pertanyaan: 09:00-11:00 dan 11:00-13:00 pada aset yang sama bentrok atau tidak?
+- Keputusan: Tidak bentrok. Rentang peminjaman diperlakukan setengah terbuka `[mulai, selesai)`, sehingga waktu selesai boleh sama dengan waktu mulai peminjaman berikutnya.
+- Alasan: Aset langsung tersedia lagi tepat saat peminjaman sebelumnya selesai. Aturan ini konsisten untuk kedua arah (selesai lama = mulai baru maupun selesai baru = mulai lama), mudah dijelaskan, dan mencegah bentrok palsu pada jadwal yang bersambung.
+- Dampak ke kode: `JadwalPeminjaman.bentrok` memakai syarat tumpang tindih `baru.mulai < lama.selesai && lama.mulai < baru.selesai`.
+- Tes yang membuktikan: `BatasBentrokTest` di `core/src/test/java/id/ac/upb/asetpinjam/mahasiswa/`.
