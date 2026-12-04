@@ -1,6 +1,11 @@
 package id.ac.upb.asetpinjam.jadwal;
 
+import id.ac.upb.asetpinjam.exception.KuotaHabisException;
+import id.ac.upb.asetpinjam.exception.PeminjamanBentrokException;
+import id.ac.upb.asetpinjam.model.JenisAset;
+import id.ac.upb.asetpinjam.model.Peminjam;
 import id.ac.upb.asetpinjam.model.Peminjaman;
+import id.ac.upb.asetpinjam.model.StatusPeminjaman;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -41,6 +46,9 @@ public class JadwalPeminjaman {
      */
     public boolean bentrok(Peminjaman baru) {
         for (Peminjaman lama : daftar) {
+            if (!menempatiJadwal(lama)) {
+                continue;
+            }
             if (!lama.getAset().getKode().equals(baru.getAset().getKode())) {
                 continue;
             }
@@ -80,6 +88,29 @@ public class JadwalPeminjaman {
      * aktif (status DISETUJUI atau DIPINJAM) dan mengajukan laptop lagi: KuotaHabisException.
      */
     public void ajukan(Peminjaman baru) {
-        throw new UnsupportedOperationException("TODO minggu 9: ajukan");
+        if (bentrok(baru)) {
+            throw new PeminjamanBentrokException(baru.getAset().getKode());
+        }
+        if (baru.getAset().getJenis() == JenisAset.LAPTOP
+                && jumlahLaptopAktif(baru.getPeminjam()) >= kuotaLaptop) {
+            throw new KuotaHabisException(baru.getPeminjam().id(), kuotaLaptop);
+        }
+        daftar.add(baru);
+    }
+
+    /** DITOLAK dan DIBATALKAN tidak lagi menempati jadwal aset. */
+    private boolean menempatiJadwal(Peminjaman p) {
+        return p.getStatus() != StatusPeminjaman.DITOLAK
+                && p.getStatus() != StatusPeminjaman.DIBATALKAN;
+    }
+
+    /** Kuota hanya menghitung laptop aktif milik peminjam yang sama. */
+    private long jumlahLaptopAktif(Peminjam peminjam) {
+        return daftar.stream()
+                .filter(p -> p.getPeminjam().id().equals(peminjam.id()))
+                .filter(p -> p.getAset().getJenis() == JenisAset.LAPTOP)
+                .filter(p -> p.getStatus() == StatusPeminjaman.DISETUJUI
+                        || p.getStatus() == StatusPeminjaman.DIPINJAM)
+                .count();
     }
 }
