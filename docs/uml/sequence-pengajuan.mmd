@@ -1,0 +1,51 @@
+sequenceDiagram
+    title Sequence Diagram Pengajuan Peminjaman
+
+    actor User as Pemohon
+    participant Jadwal as jadwal:JadwalPeminjaman
+    participant Baru as baru:Peminjaman
+    participant Aset as aset:Aset
+    participant Peminjam as peminjam:Peminjam
+
+    User->>Jadwal: ajukan(baru)
+    activate Jadwal
+
+    Jadwal->>Baru: getAset()
+    activate Baru
+    Baru-->>Jadwal: aset
+    deactivate Baru
+
+    Jadwal->>Jadwal: bentrok(baru)
+
+    alt Jadwal bentrok untuk aset yang sama
+        Jadwal-->>User: PeminjamanBentrokException
+    else Tidak bentrok
+        Jadwal->>Baru: getAset()
+        activate Baru
+        Baru-->>Jadwal: aset
+        deactivate Baru
+
+        Jadwal->>Aset: getJenis()
+        activate Aset
+        Aset-->>Jadwal: jenis
+        deactivate Aset
+
+        alt Peminjam mengajukan laptop dan kuota laptop aktif habis
+            Jadwal->>Baru: getPeminjam()
+            activate Baru
+            Baru-->>Jadwal: peminjam
+            deactivate Baru
+
+            Jadwal->>Peminjam: id()
+            activate Peminjam
+            Peminjam-->>Jadwal: id
+            deactivate Peminjam
+
+            Jadwal-->>User: KuotaHabisException
+        else Lolos pemeriksaan
+            Jadwal->>Jadwal: daftar.add(baru)
+            Jadwal-->>User: pengajuan diterima
+        end
+    end
+
+    deactivate Jadwal
