@@ -63,3 +63,24 @@ Tambahkan di sini keputusan lain yang Anda ambil: rumus denda progresif, perubah
 - Alasan: Peminjaman yang ditolak atau dibatalkan tidak akan dilaksanakan, jadi tidak masuk akal jika terus memblokir aset. Status aktif lain (DIAJUKAN, DISETUJUI, DIPINJAM, TERLAMBAT, DIKEMBALIKAN) tetap menempati jadwal.
 - Dampak ke kode: `JadwalPeminjaman.bentrok` melewati peminjaman yang tidak lolos `menempatiJadwal`.
 - Tes yang membuktikan: `KuotaJadwalTest.peminjamanDitolakTidakMenempatiJadwal`, `KuotaJadwalTest.peminjamanDibatalkanTidakMenempatiJadwal`, dan `KuotaJadwalTest.peminjamanDisetujuiMasihMenempatiJadwal`.
+
+## A-06: pemetaan hierarki aset ke satu tabel
+- Pertanyaan: Bagaimana `Ruang`, `Laptop`, dan `AlatLab` disimpan dalam satu tabel `aset`?
+- Keputusan: Skema tidak diubah. Kolom `jenis` menyimpan nama enum, kolom `kapasitas` dipakai `Ruang`, `spesifikasi` dan `nomor_inventaris` dipakai `Laptop`, serta `laboratorium` dan `tingkat_risiko` dipakai `AlatLab`; kolom yang tidak relevan diisi `NULL`. Saat dibaca, `jenis` menentukan urutan atribut untuk `AsetFactory`, lalu `status` dan `kondisi` diisi setelah objek terbentuk.
+- Alasan: Satu tabel dengan kolom opsional menghindari join tambahan dan tetap kompatibel dengan kunci asing di tabel `peminjaman`. `AsetFactory` tetap menjadi satu-satunya tempat pembuatan objek, sehingga aturan minggu 10 tidak diduplikasi di DAO.
+- Dampak ke kode: `JdbcAsetDAO.simpan` mengisi kolom sesuai `instanceof` subclass; `JdbcAsetDAO.dariBaris` memilih atribut berdasarkan `JenisAset` sebelum memanggil `AsetFactory.buat`.
+- Tes yang membuktikan: `Minggu11DaoTest.simpanLaluCariRuang`, `Minggu11DaoTest.simpanLaluCariLaptop`, dan `Minggu11DaoTest.semuaMengembalikanSemuaAset`.
+
+## A-07: peminjam dan aset pada peminjaman
+- Pertanyaan: Apakah `JdbcPeminjamanDAO` boleh membuat data peminjam atau aset baru saat menyimpan peminjaman?
+- Keputusan: Tidak. DAO hanya menyisipkan baris `peminjaman`; peminjam diambil dari tabel `peminjam` melalui JOIN, sedangkan aset dimuat lewat `AsetDAO` yang diberikan lewat konstruktor.
+- Alasan: Kontrak `PeminjamanDAO.simpan` menyatakan peminjam dan aset harus sudah ada. DAO tidak boleh diam-diam mengubah master data atau membangun objek aset dengan cara selain factory.
+- Dampak ke kode: `JdbcPeminjamanDAO.simpan`, `JdbcPeminjamanDAO.cariById`, dan penggunaan `setStatusDariPenyimpanan` saat memuat status.
+- Tes yang membuktikan: `Minggu11DaoTest.peminjamanDisimpanDanDibacaKembali` dan `Minggu11DaoTest.perbaruiStatusPeminjaman`.
+
+## A-08: kode aset ganda
+- Pertanyaan: Bagaimana cara menolak kode aset ganda tanpa kondisi race antara pengecekan dan penyimpanan?
+- Keputusan: Tidak melakukan `SELECT` pendahulu; `PRIMARY KEY` pada `aset.kode` yang menolak duplikat, dan `SQLException` yang dihasilkan dibungkus menjadi `DataAksesException`.
+- Alasan: Pengecekan terpisah tetap bisa tertimpa transaksi lain, sedangkan constraint database bersifat atomik dan berlaku juga untuk akses di luar DAO.
+- Dampak ke kode: blok `catch (SQLException e)` pada `JdbcAsetDAO.simpan`.
+- Tes yang membuktikan: `Minggu11DaoTest.kodeGandaMelemparDataAksesException`.
